@@ -988,9 +988,14 @@ class DrawFileRender:
                 dash_pattern = None
                 if item['metadata']['has_dash_pattern'] and 'dash_pattern' in item:
                     dash_pattern = [v * self.pixel for v in item['dash_pattern']['sequence']]
+                # The Draw path style stores triangle sizes in sixteenths of a line width.
+                style = item['metadata']['path_style']
                 context.stroke(color=stroke_colour, line_width=outline_width,
                                dotted=item['metadata']['has_dash_pattern'],
-                               dash_pattern=dash_pattern)
+                               dash_pattern=dash_pattern,
+                               start_cap=(style >> 4) & 3, end_cap=(style >> 2) & 3,
+                               triangle_width=((style >> 16) & 255) / 16,
+                               triangle_length=((style >> 24) & 255) / 16)
 
         # Render sprite objects
         if item['type_name'] in ("Sprite object", "Transformed sprite object"):
