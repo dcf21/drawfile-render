@@ -23,7 +23,7 @@ A thin wrapper to produce vector graphics using cairo.
 
 import logging
 
-from math import pi, sin, cos
+from math import atan2, pi, sin, cos
 
 from typing import Dict, List, Optional, Sequence
 
@@ -236,9 +236,12 @@ class GraphicsContext:
 
     def stroke(self, line_width: Optional[float] = None,
                color: Optional[Sequence[float]] = None, dotted: Optional[bool] = None,
-               dash_pattern: Optional[List[float]] = None) -> None:
+               dash_pattern: Optional[List[float]] = None,
+               start_cap: int = 0, end_cap: int = 0,
+               triangle_width: float = 0, triangle_length: float = 0) -> None:
         """
-        Stroke the current path
+        Stroke the current path. Triangle dimensions are multiples of the line width,
+        with triangle_width measured on each side of the line.
         """
         if line_width is not None:
             self.set_line_width(line_width=line_width)
@@ -246,7 +249,57 @@ class GraphicsContext:
             self.set_color(color=color)
         if dotted is not None:
             self.set_line_style(dotted=dotted, dash_pattern=dash_pattern)
+
+        # Cairo can apply a matching pair of butt, round or square caps to every dash.
+        if start_cap == end_cap and start_cap != 3:
+            self.context.set_line_cap(start_cap)
+            self.context.stroke()
+            return
+
+        # Different caps and triangular arrows need separate geometry. For dashed
+        # paths these would have to be placed on each dash, not the whole path.
+        self.context.set_line_cap(cairo.LINE_CAP_BUTT)
+        path = self.context.copy_path() if not self.line_dotted else []
         self.context.stroke()
+        width = self.context.get_line_width()
+
+        def cap(style, point, neighbour):
+            if not style:
+                return
+            x, y = point
+            self.context.save()
+            self.context.translate(x, y)
+            self.context.rotate(atan2(y - neighbour[1], x - neighbour[0]))
+            if style == cairo.LINE_CAP_ROUND:
+                self.context.arc(0, 0, width / 2, -pi / 2, pi / 2)
+            elif style == cairo.LINE_CAP_SQUARE:
+                self.context.rectangle(0, -width / 2, width / 2, width)
+            else:
+                self.context.move_to(0, -triangle_width * width)
+                self.context.line_to(triangle_length * width, 0)
+                self.context.line_to(0, triangle_width * width)
+            self.context.fill()
+            self.context.restore()
+
+        # Include Bezier controls so the first and last distinct points give
+        # the tangent at each end, even when a control coincides with an end.
+        def finish_subpath():
+            if len(points) > 1:
+                cap(start_cap, points[0], points[1])
+                cap(end_cap, points[-1], points[-2])
+
+        points = []
+        for command, coords in path:
+            if command == cairo.PATH_CLOSE_PATH:
+                points = []
+            elif command == cairo.PATH_MOVE_TO:
+                finish_subpath()
+                points = [coords]
+            else:
+                for point in zip(coords[::2], coords[1::2]):
+                    if not points or point != points[-1]:
+                        points.append(point)
+        finish_subpath()
 
     def fill(self, color: Optional[Sequence[float]] = None) -> None:
         """
