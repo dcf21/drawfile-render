@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from graphics_context import GraphicsContext, GraphicsPage
 from render_drawfile import DrawFileRender
 
 
@@ -60,3 +61,35 @@ class PathCapTests(unittest.TestCase):
         opacity = self.render_path(0x3020003c, path)
         self.assertEqual(opacity(32, 50), 0)
         self.assertEqual(opacity(112, 94), 0)
+
+    def test_arrows_do_not_fill_path(self):
+        # An unfilled closed triangle, followed by an open line with arrows
+        path = [2, 20 * 256, 20 * 256, 8, 60 * 256, 20 * 256, 8, 60 * 256, 80 * 256, 5,
+                2, 100 * 256, 50 * 256, 8, 120 * 256, 50 * 256, 0]
+        opacity = self.render_path(0x3020003c, path)
+        self.assertEqual(opacity(50, 35), 0)
+        self.assertEqual(opacity(60, 50), 255)
+        self.assertEqual(opacity(136, 50), 255)
+
+    def test_no_gap_between_line_and_cap(self):
+        # On a diagonal line, antialiasing can leave a gap where each cap meets the line
+        line = [2, 48 * 256, 30 * 256, 8, 107 * 256, 71 * 256, 0]
+        for style in (0x3020003c, 0x18, 0x24):
+            opacity = self.render_path(style, line)
+            for x, y in ((48, 30), (107, 71)):
+                for step in range(-8, 9):
+                    with self.subTest(style=hex(style), x=x, step=step):
+                        self.assertGreater(opacity(x + 0.82 * step / 4, y + 0.57 * step / 4), 250)
+
+    def test_stroke_preserves_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with GraphicsPage(img_format="png", output=str(Path(directory) / "test"), width=0.1, height=0.1) as page:
+                context = GraphicsContext(page=page)
+                for caps in ((0, 0), (1, 2), (3, 3)):
+                    with self.subTest(caps=caps):
+                        context.begin_path()
+                        context.move_to(x=0.02, y=0.02)
+                        context.line_to(x=0.08, y=0.06)
+                        before = list(context.context.copy_path())
+                        context.stroke(start_cap=caps[0], end_cap=caps[1], triangle_width=1, triangle_length=2)
+                        self.assertEqual(list(context.context.copy_path()), before)

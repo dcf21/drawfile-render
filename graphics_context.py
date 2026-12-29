@@ -23,7 +23,7 @@ A thin wrapper to produce vector graphics using cairo.
 
 import logging
 
-from math import atan2, pi, sin, cos
+from math import atan2, hypot, pi, sin, cos
 from types import TracebackType
 
 from typing import Dict, List, Optional, Sequence, Type, Union
@@ -336,14 +336,19 @@ class GraphicsContext:
             if not style:
                 return
             x, y = point
+            # Start each cap slightly inside the line, as otherwise antialiasing leaves a faint gap between them
+            overlap = min(width / 4, hypot(x - neighbour[0], y - neighbour[1]))
             self.context.save()
             self.context.translate(x, y)
             self.context.rotate(atan2(y - neighbour[1], x - neighbour[0]))
             if style == cairo.LINE_CAP_ROUND:
+                self.context.move_to(-overlap, -width / 2)
                 self.context.arc(0, 0, width / 2, -pi / 2, pi / 2)
+                self.context.line_to(-overlap, width / 2)
             elif style == cairo.LINE_CAP_SQUARE:
-                self.context.rectangle(0, -width / 2, width / 2, width)
+                self.context.rectangle(-overlap, -width / 2, overlap + width / 2, width)
             else:
+                self.context.rectangle(-overlap, -width / 2, overlap, width)
                 self.context.move_to(0, -triangle_width * width)
                 self.context.line_to(triangle_length * width, 0)
                 self.context.line_to(0, triangle_width * width)
