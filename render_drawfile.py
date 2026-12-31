@@ -5,7 +5,7 @@
 # The Python script in this file is part of drawfile-render: a tool for
 # rendering Acorn !Draw files to PNG and SVG.
 #
-# Copyright (C) 2010-2026 Dominic Ford <https://dcford.org.uk/>
+# Copyright (C) 2010-2027 Dominic Ford <https://dcford.org.uk/>
 #
 # This code is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -36,13 +36,13 @@ import glob
 import logging
 import os
 import re
-import sys
 
 from typing import Dict, List, Optional, Sequence
 
+from archive_helpers import temporary_directory
 from graphics_context import GraphicsContext, GraphicsPage
-import spritefile, spr2img
-import temporary_directory
+from archive_helpers.vendor import spritefile, spr2img
+from archive_helpers.logging_config import configure_logging
 
 # Translation table for RISC OS Acorn Latin1 to Unicode.
 # ISO 8859-1 maps bytes 0x80-0x9F to C1 control characters, but RISC OS
@@ -1124,10 +1124,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     # Set up a logging object
-    logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO,
-                        stream=sys.stdout,
-                        format='[%(asctime)s] %(levelname)s:%(filename)s:%(message)s',
-                        datefmt='%d/%m/%Y %H:%M:%S')
+    configure_logging(level=logging.DEBUG if args.debug else logging.INFO)
     logging.debug(__doc__.strip())
 
     # Open input file

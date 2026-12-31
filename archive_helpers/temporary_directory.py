@@ -4,7 +4,7 @@
 # This Python script creates a temporary working directory, and cleans up its
 # contents afterwards.
 #
-# Copyright (C) 2010-2026 Dominic Ford <https://dcford.org.uk/>
+# Copyright (C) 2010-2027 Dominic Ford <https://dcford.org.uk/>
 #
 # This code is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
